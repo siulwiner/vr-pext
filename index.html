@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vales PEXT · Cobertura</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="data.js"></script>
+<style>
+:root{
+  --bg:#f4f4f2; --panel:#ffffff; --ink:#1d1f21; --muted:#6b6f73; --line:#e2e2de; --soft:#efefeb;
+  --ok:#2e7d4f; --ok-bg:#e6f2ea; --warn:#9a6a00; --warn-bg:#f8efd9; --bad:#b3261e; --bad-bg:#f8e3e1;
+  --tr:#2f5f8a; --tr-bg:#e3edf6; --acc:#1d1f21;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#151617; --panel:#1d1f21; --ink:#ececea; --muted:#9a9ea2; --line:#2e3134; --soft:#25282a;
+  --ok:#7cc79a; --ok-bg:#1e3127; --warn:#e0b55a; --warn-bg:#352c17; --bad:#f08a80; --bad-bg:#3a2220;
+  --tr:#8bb6dd; --tr-bg:#1d2b38; --acc:#ececea; }}
+:root[data-theme="dark"]{
+  --bg:#151617; --panel:#1d1f21; --ink:#ececea; --muted:#9a9ea2; --line:#2e3134; --soft:#25282a;
+  --ok:#7cc79a; --ok-bg:#1e3127; --warn:#e0b55a; --warn-bg:#352c17; --bad:#f08a80; --bad-bg:#3a2220;
+  --tr:#8bb6dd; --tr-bg:#1d2b38; --acc:#ececea; }
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "IBM Plex Sans",system-ui,sans-serif}
+.wrap{max-width:1240px;margin:0 auto;padding:24px 16px 60px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between;margin-bottom:18px}
+h1{font-size:22px;font-weight:600;margin:0;letter-spacing:-.01em}
+.sub{color:var(--muted);font-size:13px;margin-top:4px}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+button{font:inherit;cursor:pointer}
+.btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:8px 14px;font-weight:500}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--acc);color:var(--bg);border-color:var(--acc)}
+.zonas{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+.zona{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:6px 14px;color:var(--ink)}
+.zona span{color:var(--muted);margin-left:6px;font-size:12px}
+.zona.on{background:var(--acc);color:var(--bg);border-color:var(--acc)}
+.zona.on span{color:var(--bg);opacity:.7}
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:16px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.kpi .l{font-size:12px;color:var(--muted)}
+.kpi .v{font-size:26px;font-weight:600;margin-top:2px;font-variant-numeric:tabular-nums}
+.kpi .v.bad{color:var(--bad)} .kpi .v.ok{color:var(--ok)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;margin-bottom:16px;overflow:hidden}
+.ph{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--line)}
+.ph h2{font-size:15px;margin:0;font-weight:600}
+.tabs{display:flex;gap:4px}
+.tab{border:none;background:none;color:var(--muted);padding:6px 10px;border-radius:6px;font-weight:500}
+.tab.on{background:var(--soft);color:var(--ink)}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input[type=search],select{font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:7px 10px}
+input[type=search]{width:220px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{text-align:left;font-weight:500;font-size:12px;color:var(--muted);padding:9px 12px;border-bottom:1px solid var(--line);white-space:nowrap;background:var(--panel);position:sticky;top:0}
+td{padding:9px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+td.n,th.n{text-align:right}
+tr.vale{cursor:pointer} tr.vale:hover td{background:var(--soft)}
+tr.det td{background:var(--soft);padding:0}
+.det table td,.det table th{background:transparent;font-size:13px;padding:7px 12px}
+.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:500}
+.p-Cubierto{background:var(--ok-bg);color:var(--ok)}
+.p-Cubierto-c-tránsito,.p-Con-tránsito{background:var(--tr-bg);color:var(--tr)}
+.p-Parcial{background:var(--warn-bg);color:var(--warn)}
+.p-No-cubierto,.p-Sin-stock{background:var(--bad-bg);color:var(--bad)}
+.bar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--soft);min-width:160px}
+.bar i{display:block;height:100%}
+.falt{color:var(--bad);font-weight:600}
+.dl{border:none;background:none;color:var(--muted);padding:2px 6px;border-radius:6px}
+.dl:hover{color:var(--ink);background:var(--line)}
+.empty{padding:30px;text-align:center;color:var(--muted)}
+.chev{display:inline-block;width:12px;color:var(--muted);transition:transform .15s}
+tr.open .chev{transform:rotate(90deg)}
+.leg{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.leg b{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+footer{color:var(--muted);font-size:12px;margin-top:10px}
+@media (max-width:820px){ .kpis{grid-template-columns:repeat(2,1fr)} input[type=search]{width:100%} .tools{width:100%} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Cobertura de vales de reserva · Planta Externa</h1>
+      <div class="sub" id="sub"></div>
+    </div>
+    <button class="btn primary" id="expZonal">Exportar zonal a Excel</button>
+  </header>
+
+  <div class="zonas" id="zonas"></div>
+  <div class="kpis" id="kpis"></div>
+
+  <div class="panel" id="pZon">
+    <div class="ph"><h2>Resumen por zonal</h2>
+      <div class="leg"><span><b style="background:var(--ok)"></b>Cubierto</span><span><b style="background:var(--tr)"></b>C/tránsito</span><span><b style="background:var(--warn)"></b>Parcial</span><span><b style="background:var(--bad)"></b>No cubierto</span></div>
+    </div>
+    <div class="scroll"><table id="tZon"></table></div>
+  </div>
+
+  <div class="panel">
+    <div class="ph">
+      <div class="tabs"><button class="tab on" data-t="vales">Vales</button><button class="tab" data-t="mat">Materiales con faltante</button><button class="tab" data-t="ing">Ingresos 282/202</button></div>
+      <div class="tools">
+        <select id="fEst"><option value="">Todos los estados</option><option>Cubierto</option><option>Cubierto c/tránsito</option><option>Parcial</option><option>No cubierto</option></select>
+        <input type="search" id="q" placeholder="Buscar vale, grafo o material">
+      </div>
+    </div>
+    <div class="scroll" id="body"></div>
+  </div>
+  <footer id="foot"></footer>
+</div>
+
+<script>
+const D = window.VR_DATA || {vales:[],lineas:[],materiales:[],zonales:[],ingresos:[]};
+D.ingresos = D.ingresos || [];
+const st = {zonal:'', tab:'vales', est:'', q:'', open:new Set()};
+const fmt = n => (Math.round(n*100)/100).toLocaleString('es-PE');
+const pct = n => Math.round(n*100)+'%';
+const cls = e => 'pill p-'+e.replace(/[ /]/g,'-');
+const fdate = s => s ? s.split('-').reverse().join('/') : '';
+const esc = s => String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const byVale = {}; D.lineas.forEach(l => (byVale[l.vale] ||= []).push(l));
+Object.values(byVale).forEach(a => a.sort((x,y)=>x.pos-y.pos));
+const ingVale = {}; D.ingresos.forEach(l => (ingVale[l.vale] ||= []).push(l));
+function ingF(){
+  const q = st.q.trim().toLowerCase();
+  return D.ingresos.filter(l => (!st.zonal || l.zonal===st.zonal) &&
+    (!q || l.vale.includes(q) || (l.grafo||'').includes(q) || l.mat.includes(q) || l.desc.toLowerCase().includes(q)));
+}
+
+function valesF(){
+  const q = st.q.trim().toLowerCase();
+  return D.vales.filter(v => (!st.zonal || v.zonal===st.zonal) && (!st.est || v.estado===st.est) &&
+    (!q || v.vale.includes(q) || (v.grafo||'').includes(q) ||
+      (byVale[v.vale]||[]).some(l => l.mat.includes(q) || l.desc.toLowerCase().includes(q))));
+}
+function matsF(){
+  const q = st.q.trim().toLowerCase();
+  return D.materiales.filter(m => m.falt>0 && (!st.zonal || m.zonal===st.zonal) &&
+    (!q || m.mat.includes(q) || m.desc.toLowerCase().includes(q)));
+}
+function cuenta(vs){ const c={'Cubierto':0,'Cubierto c/tránsito':0,'Parcial':0,'No cubierto':0}; vs.forEach(v=>c[v.estado]++); return c; }
+
+function render(){
+  document.getElementById('sub').innerHTML = `Actualizado <span class="mono">${esc(D.actualizado||'')}</span> · fuente SAP MB24 + MB52`;
+  // zonas
+  const z = document.getElementById('zonas');
+  z.innerHTML = [['',D.vales.length,'Todas']].concat(D.zonales.map(x=>[x,D.vales.filter(v=>v.zonal===x).length,x]))
+    .map(([k,n,l])=>`<button class="zona ${st.zonal===k?'on':''}" data-z="${esc(k)}">${esc(l)}<span>${n}</span></button>`).join('');
+  z.querySelectorAll('.zona').forEach(b=>b.onclick=()=>{st.zonal=b.dataset.z; st.open.clear(); render();});
+  // kpis
+  const vz = D.vales.filter(v=>!st.zonal||v.zonal===st.zonal), c = cuenta(vz);
+  const aten = c['Cubierto']+c['Cubierto c/tránsito'];
+  document.getElementById('kpis').innerHTML = [
+    ['Vales abiertos', vz.length,''], ['Se pueden atender', aten,'ok'], ['Con tránsito', c['Cubierto c/tránsito'],''],
+    ['Parciales', c['Parcial'],''], ['No cubiertos', c['No cubierto'],'bad']
+  ].map(([l,v,k])=>`<div class="kpi"><div class="l">${l}</div><div class="v ${k}">${v}</div></div>`).join('');
+  // resumen zonal
+  document.getElementById('pZon').style.display = st.zonal ? 'none' : '';
+  if(!st.zonal){
+    const rows = D.zonales.map(zn=>{ const vs=D.vales.filter(v=>v.zonal===zn), k=cuenta(vs), t=vs.length||1;
+      const seg=[['Cubierto','--ok'],['Cubierto c/tránsito','--tr'],['Parcial','--warn'],['No cubierto','--bad']].map(([e,col])=>`<i style="width:${k[e]/t*100}%;background:var(${col})"></i>`).join('');
+      return `<tr><td>${esc(zn)}</td><td class="n">${vs.length}</td><td class="n">${k['Cubierto']}</td><td class="n">${k['Cubierto c/tránsito']}</td><td class="n">${k['Parcial']}</td><td class="n">${k['No cubierto']}</td><td class="n">${pct((k['Cubierto']+k['Cubierto c/tránsito'])/t)}</td><td><div class="bar">${seg}</div></td></tr>`;}).join('');
+    document.getElementById('tZon').innerHTML = `<thead><tr><th>Zonal</th><th class="n">Vales</th><th class="n">Cubierto</th><th class="n">C/tránsito</th><th class="n">Parcial</th><th class="n">No cubierto</th><th class="n">Atendibles</th><th></th></tr></thead><tbody>${rows}</tbody>`;
+  }
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.t===st.tab));
+  document.getElementById('fEst').style.display = st.tab==='vales' ? '' : 'none';
+  document.querySelector('.tab[data-t="ing"]').textContent = `Ingresos 282/202 (${D.ingresos.filter(l=>!st.zonal||l.zonal===st.zonal).length})`;
+  st.tab==='vales' ? renderVales() : st.tab==='mat' ? renderMats() : renderIng();
+  document.getElementById('expZonal').textContent = st.zonal ? `Exportar ${st.zonal} a Excel` : 'Exportar todas las zonales a Excel';
+  document.getElementById('foot').textContent = `${D.vales.length} vales · ${D.lineas.length} líneas pendientes · stock = libre utilización del almacén principal de cada zonal, asignado por fecha de necesidad.`;
+}
+
+function detHTML(v){
+  const ls = byVale[v.vale]||[];
+  return `<table><thead><tr><th>Pos.</th><th>Material</th><th>Descripción</th><th>UM</th><th class="n">Necesaria</th><th class="n">Reducida</th><th class="n">Pendiente</th><th class="n">Stock zonal</th><th class="n">Cubre stock</th><th class="n">Cubre tránsito</th><th class="n">Faltante</th><th>Estado</th></tr></thead><tbody>${
+    ls.map(l=>`<tr><td>${l.pos}</td><td class="mono">${esc(l.mat)}</td><td>${esc(l.desc)}</td><td>${esc(l.um)}</td><td class="n">${fmt(l.nec)}</td><td class="n">${fmt(l.red)}</td><td class="n">${fmt(l.pend)}</td><td class="n">${fmt(l.stock)}</td><td class="n">${fmt(l.cub)}</td><td class="n">${fmt(l.cubt)}</td><td class="n ${l.falt>0?'falt':''}">${l.falt>0?fmt(l.falt):'–'}</td><td><span class="${cls(l.estado)}">${l.estado}</span></td></tr>`).join('')}${
+    (ingVale[v.vale]||[]).map(l=>`<tr style="color:var(--muted)"><td>${l.pos}</td><td class="mono">${esc(l.mat)}</td><td>${esc(l.desc)}</td><td>${esc(l.um)}</td><td class="n">${fmt(l.nec)}</td><td class="n">${fmt(l.red)}</td><td class="n">${fmt(l.pend)}</td><td class="n" colspan="4">ingreso CMv ${l.cmv} · no se analiza</td><td><span class="pill" style="background:var(--soft);color:var(--muted)">Ingreso</span></td></tr>`).join('')}</tbody></table>`;
+}
+function renderIng(){
+  const ls = ingF(), b = document.getElementById('body');
+  if(!ls.length){ b.innerHTML='<div class="empty">Sin ingresos (282/202) para este filtro.</div>'; return; }
+  b.innerHTML = `<div class="sub" style="padding:10px 16px 0">Movimientos de ingreso (devoluciones). Se informan, pero no entran al cálculo de cobertura.</div><table><thead><tr><th>Zonal</th><th>Vale</th><th>Pos.</th><th>CMv</th><th>Grafo</th><th>F. necesidad</th><th>Material</th><th>Descripción</th><th>UM</th><th class="n">Necesaria</th><th class="n">Reducida</th><th class="n">Pendiente</th></tr></thead><tbody>${
+    ls.map(l=>`<tr><td>${esc(l.zonal)}</td><td class="mono">${l.vale}</td><td>${l.pos}</td><td>${l.cmv}</td><td class="mono">${esc(l.grafo)}</td><td>${fdate(l.fecha)}</td><td class="mono">${esc(l.mat)}</td><td>${esc(l.desc)}</td><td>${esc(l.um)}</td><td class="n">${fmt(l.nec)}</td><td class="n">${fmt(l.red)}</td><td class="n">${l.pend>0?fmt(l.pend):'–'}</td></tr>`).join('')}</tbody></table>`;
+}
+function renderVales(){
+  const vs = valesF(), b = document.getElementById('body');
+  if(!vs.length){ b.innerHTML='<div class="empty">Sin vales para este filtro.</div>'; return; }
+  b.innerHTML = `<table><thead><tr><th></th><th>Zonal</th><th>Vale</th><th>Grafo (obra)</th><th>Almacén</th><th>F. necesidad</th><th class="n">Líneas</th><th class="n">Cubiertas</th><th class="n">Sin stock</th><th class="n">% OK</th><th>Estado</th><th></th></tr></thead><tbody>${
+    vs.map(v=>`<tr class="vale ${st.open.has(v.vale)?'open':''}" data-v="${v.vale}"><td><span class="chev">›</span></td><td>${esc(v.zonal)}</td><td class="mono">${v.vale}</td><td class="mono">${esc(v.grafo)}</td><td>${esc(v.alm)}</td><td>${fdate(v.fecha)}</td><td class="n">${v.lineas}</td><td class="n">${v['Cubierto']+v['Con tránsito']}</td><td class="n ${v['Sin stock']?'falt':''}">${v['Sin stock']}</td><td class="n">${pct(v.pct)}</td><td><span class="${cls(v.estado)}">${v.estado}</span></td><td><button class="dl" title="Exportar este vale" data-x="${v.vale}">⤓ Excel</button></td></tr>${
+      st.open.has(v.vale)?`<tr class="det"><td colspan="12">${detHTML(v)}</td></tr>`:''}`).join('')}</tbody></table>`;
+  b.querySelectorAll('tr.vale').forEach(r=>r.onclick=e=>{ if(e.target.closest('.dl')) return;
+    const k=r.dataset.v; st.open.has(k)?st.open.delete(k):st.open.add(k); renderVales(); });
+  b.querySelectorAll('.dl').forEach(x=>x.onclick=()=>exportVale(x.dataset.x));
+}
+function renderMats(){
+  const ms = matsF(), b = document.getElementById('body');
+  if(!ms.length){ b.innerHTML='<div class="empty">No hay materiales con faltante para este filtro.</div>'; return; }
+  b.innerHTML = `<table><thead><tr><th>Zonal</th><th>Material</th><th>Descripción</th><th>UM</th><th class="n">Vales</th><th class="n">Pendiente</th><th class="n">Stock</th><th class="n">Tránsito</th><th class="n">Faltante</th><th class="n">Cobertura</th></tr></thead><tbody>${
+    ms.map(m=>`<tr><td>${esc(m.zonal)}</td><td class="mono">${esc(m.mat)}</td><td>${esc(m.desc)}</td><td>${esc(m.um)}</td><td class="n">${m.nvales}</td><td class="n">${fmt(m.pend)}</td><td class="n">${fmt(m.stock)}</td><td class="n">${fmt(m.tran)}</td><td class="n falt">${fmt(m.falt)}</td><td class="n">${pct(m.cob)}</td></tr>`).join('')}</tbody></table>`;
+}
+
+// ---------- exportación ----------
+const COL_DET = l => ({'Zonal':l.zonal,'Almacén':l.alm,'Vale (Nº reserva)':+l.vale,'Grafo':l.grafo,'Pos.':l.pos,'Fecha necesidad':fdate(l.fecha),'Material':l.mat,'Descripción':l.desc,'UM':l.um,'Cant. necesaria':l.nec,'Cant. reducida':l.red,'Pendiente':l.pend,'Stock zonal':l.stock,'Tránsito':l.tran,'Cubre con stock':l.cub,'Cubre con tránsito':l.cubt,'Faltante':l.falt,'Estado':l.estado});
+const COL_VALE = v => ({'Zonal':v.zonal,'Vale (Nº reserva)':+v.vale,'Grafo':v.grafo,'Almacén':v.alm,'Fecha necesidad':fdate(v.fecha),'Nº líneas':v.lineas,'Cubiertas':v['Cubierto'],'C/tránsito':v['Con tránsito'],'Parciales':v['Parcial'],'Sin stock':v['Sin stock'],'% líneas OK':v.pct,'Estado vale':v.estado});
+const COL_ING = l => ({'Zonal':l.zonal,'Almacén':l.alm,'Vale (Nº reserva)':+l.vale,'Grafo':l.grafo,'Pos.':l.pos,'CMv':l.cmv,'Fecha necesidad':fdate(l.fecha),'Material':l.mat,'Descripción':l.desc,'UM':l.um,'Cant. necesaria':l.nec,'Cant. reducida':l.red,'Pendiente':l.pend});
+const COL_MAT = m => ({'Zonal':m.zonal,'Material':m.mat,'Descripción':m.desc,'UM':m.um,'Nº vales':m.nvales,'Pendiente':m.pend,'Stock zonal':m.stock,'Tránsito':m.tran,'Faltante':m.falt,'% cobertura':m.cob,'Stock alm. S (ref.)':m.stockS});
+function hoja(rows, widths){ const ws = XLSX.utils.json_to_sheet(rows); ws['!cols']=widths.map(w=>({wch:w})); if(rows.length) ws['!autofilter']={ref:ws['!ref']}; return ws; }
+function guardar(wb, nombre){ XLSX.writeFile(wb, nombre + '_' + (D.fecha||'').replace(/-/g,'') + '.xlsx'); }
+function exportVale(vale){
+  const v = D.vales.find(x=>x.vale===vale), wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, hoja([COL_VALE(v)], [11,16,14,9,14,9,9,9,9,9,11,16]), 'Vale');
+  XLSX.utils.book_append_sheet(wb, hoja((byVale[vale]||[]).map(COL_DET), [11,9,16,14,5,14,13,38,5,12,12,10,10,9,12,12,9,13]), 'Detalle');
+  if((ingVale[vale]||[]).length) XLSX.utils.book_append_sheet(wb, hoja(ingVale[vale].map(COL_ING), [11,9,16,14,5,6,14,13,38,5,12,12,10]), 'Ingresos 282-202');
+  guardar(wb, 'VR_PEXT_vale_'+vale);
+}
+function exportZonal(){
+  const vs = D.vales.filter(v=>!st.zonal||v.zonal===st.zonal), set = new Set(vs.map(v=>v.vale));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, hoja(vs.map(COL_VALE), [11,16,14,9,14,9,9,9,9,9,11,16]), 'Resumen vales');
+  XLSX.utils.book_append_sheet(wb, hoja(D.materiales.filter(m=>m.falt>0&&(!st.zonal||m.zonal===st.zonal)).map(COL_MAT), [11,13,38,5,9,11,11,9,10,11,14]), 'Materiales faltantes');
+  XLSX.utils.book_append_sheet(wb, hoja(D.lineas.filter(l=>set.has(l.vale)).map(COL_DET), [11,9,16,14,5,14,13,38,5,12,12,10,10,9,12,12,9,13]), 'Detalle vales');
+  XLSX.utils.book_append_sheet(wb, hoja(D.ingresos.filter(l=>!st.zonal||l.zonal===st.zonal).map(COL_ING), [11,9,16,14,5,6,14,13,38,5,12,12,10]), 'Ingresos 282-202');
+  guardar(wb, 'VR_PEXT_' + (st.zonal||'TODAS'));
+}
+document.getElementById('expZonal').onclick = exportZonal;
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{st.tab=t.dataset.t; render();});
+document.getElementById('fEst').onchange = e=>{st.est=e.target.value; render();};
+document.getElementById('q').oninput = e=>{st.q=e.target.value; render();};
+render();
+</script>
+</body>
+</html>
