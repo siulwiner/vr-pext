@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vales PEXT · Cobertura</title>
+<link rel="icon" href="logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -25,6 +26,8 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "IBM Plex Sans",system-ui,sans-serif}
 .wrap{max-width:1240px;margin:0 auto;padding:24px 16px 60px}
+.brand{display:flex;align-items:center;gap:14px}
+.brand img{height:76px;width:auto;background:#fff;border-radius:10px;padding:4px;border:1px solid var(--line)}
 header{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between;margin-bottom:18px}
 h1{font-size:22px;font-weight:600;margin:0;letter-spacing:-.01em}
 .sub{color:var(--muted);font-size:13px;margin-top:4px}
@@ -82,9 +85,12 @@ footer{color:var(--muted);font-size:12px;margin-top:10px}
 <body>
 <div class="wrap">
   <header>
-    <div>
-      <h1>Cobertura de vales de reserva · Planta Externa</h1>
-      <div class="sub" id="sub"></div>
+    <div class="brand">
+      <img src="logo.png" alt="Siulwiner System">
+      <div>
+        <h1>Cobertura de vales de reserva · Planta Externa</h1>
+        <div class="sub" id="sub"></div>
+      </div>
     </div>
     <button class="btn primary" id="expZonal">Exportar zonal a Excel</button>
   </header>
