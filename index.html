@@ -107,7 +107,7 @@ footer{color:var(--muted);font-size:12px;margin-top:10px}
 
   <div class="panel">
     <div class="ph">
-      <div class="tabs"><button class="tab on" data-t="vales">Vales</button><button class="tab" data-t="mat">Materiales con faltante</button><button class="tab" data-t="ing">Ingresos 282/202</button></div>
+      <div class="tabs"><button class="tab on" data-t="vales">Vales</button><button class="tab" data-t="mat">Materiales con faltante</button><button class="tab" data-t="att">Atendidos</button><button class="tab" data-t="ing">Ingresos 282/202</button></div>
       <div class="tools">
         <select id="fEst"><option value="">Todos los estados</option><option>Cubierto</option><option>Cubierto c/tránsito</option><option>Parcial</option><option>No cubierto</option></select>
         <input type="search" id="q" placeholder="Buscar vale, grafo o material">
@@ -120,7 +120,7 @@ footer{color:var(--muted);font-size:12px;margin-top:10px}
 
 <script>
 const D = window.VR_DATA || {vales:[],lineas:[],materiales:[],zonales:[],ingresos:[]};
-D.ingresos = D.ingresos || [];
+D.ingresos = D.ingresos || []; D.atendidas = D.atendidas || [];
 const st = {zonal:'', tab:'vales', est:'', q:'', open:new Set()};
 const fmt = n => (Math.round(n*100)/100).toLocaleString('es-PE');
 const pct = n => Math.round(n*100)+'%';
@@ -130,6 +130,17 @@ const esc = s => String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>'
 const byVale = {}; D.lineas.forEach(l => (byVale[l.vale] ||= []).push(l));
 Object.values(byVale).forEach(a => a.sort((x,y)=>x.pos-y.pos));
 const ingVale = {}; D.ingresos.forEach(l => (ingVale[l.vale] ||= []).push(l));
+const attVale = {}; D.atendidas.forEach(l => (attVale[l.vale] ||= []).push(l));
+const pendSet = new Set(D.vales.map(v=>v.vale));
+// vales 100% atendidos: tienen posiciones atendidas y ninguna pendiente
+const VALES_ATT = Object.entries(attVale).filter(([k])=>!pendSet.has(k)).map(([k,ls])=>({
+  vale:k, zonal:ls[0].zonal, alm:ls[0].alm, grafo:ls.find(l=>l.grafo)?.grafo||'', fecha:ls.map(l=>l.fecha).filter(Boolean).sort()[0]||'', lineas:ls.length}))
+  .sort((a,b)=>(D.zonales.indexOf(a.zonal)-D.zonales.indexOf(b.zonal))||a.fecha.localeCompare(b.fecha)||a.vale.localeCompare(b.vale));
+function attF(){
+  const q = st.q.trim().toLowerCase();
+  return VALES_ATT.filter(v => (!st.zonal || v.zonal===st.zonal) &&
+    (!q || v.vale.includes(q) || (v.grafo||'').includes(q) || attVale[v.vale].some(l => l.mat.includes(q) || l.desc.toLowerCase().includes(q))));
+}
 function ingF(){
   const q = st.q.trim().toLowerCase();
   return D.ingresos.filter(l => (!st.zonal || l.zonal===st.zonal) &&
@@ -173,8 +184,9 @@ function render(){
   }
   document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.t===st.tab));
   document.getElementById('fEst').style.display = st.tab==='vales' ? '' : 'none';
+  document.querySelector('.tab[data-t="att"]').textContent = `Atendidos (${VALES_ATT.filter(v=>!st.zonal||v.zonal===st.zonal).length})`;
   document.querySelector('.tab[data-t="ing"]').textContent = `Ingresos 282/202 (${D.ingresos.filter(l=>!st.zonal||l.zonal===st.zonal).length})`;
-  st.tab==='vales' ? renderVales() : st.tab==='mat' ? renderMats() : renderIng();
+  st.tab==='vales' ? renderVales() : st.tab==='mat' ? renderMats() : st.tab==='att' ? renderAtt() : renderIng();
   document.getElementById('expZonal').textContent = st.zonal ? `Exportar ${st.zonal} a Excel` : 'Exportar todas las zonales a Excel';
   document.getElementById('foot').textContent = `${D.vales.length} vales · ${D.lineas.length} líneas pendientes · stock = libre utilización del almacén principal de cada zonal, asignado por fecha de necesidad.`;
 }
@@ -183,7 +195,22 @@ function detHTML(v){
   const ls = byVale[v.vale]||[];
   return `<table><thead><tr><th>Pos.</th><th>Material</th><th>Descripción</th><th>UM</th><th class="n">Necesaria</th><th class="n">Reducida</th><th class="n">Pendiente</th><th class="n">Stock zonal</th><th class="n">Cubre stock</th><th class="n">Cubre tránsito</th><th class="n">Faltante</th><th>Estado</th></tr></thead><tbody>${
     ls.map(l=>`<tr><td>${l.pos}</td><td class="mono">${esc(l.mat)}</td><td>${esc(l.desc)}</td><td>${esc(l.um)}</td><td class="n">${fmt(l.nec)}</td><td class="n">${fmt(l.red)}</td><td class="n">${fmt(l.pend)}</td><td class="n">${fmt(l.stock)}</td><td class="n">${fmt(l.cub)}</td><td class="n">${fmt(l.cubt)}</td><td class="n ${l.falt>0?'falt':''}">${l.falt>0?fmt(l.falt):'–'}</td><td><span class="${cls(l.estado)}">${l.estado}</span></td></tr>`).join('')}${
+    (attVale[v.vale]||[]).map(l=>`<tr style="color:var(--muted)"><td>${l.pos}</td><td class="mono">${esc(l.mat)}</td><td>${esc(l.desc)}</td><td>${esc(l.um)}</td><td class="n">${fmt(l.nec)}</td><td class="n">${fmt(l.red)}</td><td class="n">0</td><td class="n" colspan="4">ya atendida</td><td><span class="pill p-Cubierto">Atendida</span></td></tr>`).join('')}${
     (ingVale[v.vale]||[]).map(l=>`<tr style="color:var(--muted)"><td>${l.pos}</td><td class="mono">${esc(l.mat)}</td><td>${esc(l.desc)}</td><td>${esc(l.um)}</td><td class="n">${fmt(l.nec)}</td><td class="n">${fmt(l.red)}</td><td class="n">${fmt(l.pend)}</td><td class="n" colspan="4">ingreso CMv ${l.cmv} · no se analiza</td><td><span class="pill" style="background:var(--soft);color:var(--muted)">Ingreso</span></td></tr>`).join('')}</tbody></table>`;
+}
+function attDetHTML(vale){
+  return `<table><thead><tr><th>Pos.</th><th>CMv</th><th>Material</th><th>Descripción</th><th>UM</th><th class="n">Necesaria</th><th class="n">Reducida</th><th>Salida final</th><th>Estado</th></tr></thead><tbody>${
+    attVale[vale].map(l=>`<tr><td>${l.pos}</td><td>${l.cmv}</td><td class="mono">${esc(l.mat)}</td><td>${esc(l.desc)}</td><td>${esc(l.um)}</td><td class="n">${fmt(l.nec)}</td><td class="n">${fmt(l.red)}</td><td>${l.sfin?'Sí':''}</td><td><span class="pill p-Cubierto">Atendida</span></td></tr>`).join('')}</tbody></table>`;
+}
+function renderAtt(){
+  const vs = attF(), b = document.getElementById('body');
+  if(!vs.length){ b.innerHTML='<div class="empty">Sin vales atendidos para este filtro.</div>'; return; }
+  b.innerHTML = `<div class="sub" style="padding:10px 16px 0">Vales con todas sus posiciones de salida (281/201) ya atendidas (Ctd.dif. = 0). Las posiciones atendidas de vales que aún tienen pendientes se ven dentro de cada vale en la pestaña Vales.</div><table><thead><tr><th></th><th>Zonal</th><th>Vale</th><th>Grafo (obra)</th><th>Almacén</th><th>F. necesidad</th><th class="n">Posiciones</th><th>Estado</th><th></th></tr></thead><tbody>${
+    vs.map(v=>`<tr class="vale ${st.open.has('a'+v.vale)?'open':''}" data-v="${v.vale}"><td><span class="chev">›</span></td><td>${esc(v.zonal)}</td><td class="mono">${v.vale}</td><td class="mono">${esc(v.grafo)}</td><td>${esc(v.alm)}</td><td>${fdate(v.fecha)}</td><td class="n">${v.lineas}</td><td><span class="pill p-Cubierto">Atendido</span></td><td><button class="dl" title="Exportar este vale" data-x="${v.vale}">⤓ Excel</button></td></tr>${
+      st.open.has('a'+v.vale)?`<tr class="det"><td colspan="9">${attDetHTML(v.vale)}</td></tr>`:''}`).join('')}</tbody></table>`;
+  b.querySelectorAll('tr.vale').forEach(r=>r.onclick=e=>{ if(e.target.closest('.dl')) return;
+    const k='a'+r.dataset.v; st.open.has(k)?st.open.delete(k):st.open.add(k); renderAtt(); });
+  b.querySelectorAll('.dl').forEach(x=>x.onclick=()=>exportVale(x.dataset.x));
 }
 function renderIng(){
   const ls = ingF(), b = document.getElementById('body');
@@ -212,13 +239,15 @@ function renderMats(){
 const COL_DET = l => ({'Zonal':l.zonal,'Almacén':l.alm,'Vale (Nº reserva)':+l.vale,'Grafo':l.grafo,'Pos.':l.pos,'Fecha necesidad':fdate(l.fecha),'Material':l.mat,'Descripción':l.desc,'UM':l.um,'Cant. necesaria':l.nec,'Cant. reducida':l.red,'Pendiente':l.pend,'Stock zonal':l.stock,'Tránsito':l.tran,'Cubre con stock':l.cub,'Cubre con tránsito':l.cubt,'Faltante':l.falt,'Estado':l.estado});
 const COL_VALE = v => ({'Zonal':v.zonal,'Vale (Nº reserva)':+v.vale,'Grafo':v.grafo,'Almacén':v.alm,'Fecha necesidad':fdate(v.fecha),'Nº líneas':v.lineas,'Cubiertas':v['Cubierto'],'C/tránsito':v['Con tránsito'],'Parciales':v['Parcial'],'Sin stock':v['Sin stock'],'% líneas OK':v.pct,'Estado vale':v.estado});
 const COL_ING = l => ({'Zonal':l.zonal,'Almacén':l.alm,'Vale (Nº reserva)':+l.vale,'Grafo':l.grafo,'Pos.':l.pos,'CMv':l.cmv,'Fecha necesidad':fdate(l.fecha),'Material':l.mat,'Descripción':l.desc,'UM':l.um,'Cant. necesaria':l.nec,'Cant. reducida':l.red,'Pendiente':l.pend});
+const COL_ATT = l => ({'Zonal':l.zonal,'Almacén':l.alm,'Vale (Nº reserva)':+l.vale,'Grafo':l.grafo,'Pos.':l.pos,'CMv':l.cmv,'Fecha necesidad':fdate(l.fecha),'Material':l.mat,'Descripción':l.desc,'UM':l.um,'Cant. necesaria':l.nec,'Cant. reducida':l.red,'Salida final':l.sfin?'Sí':'','Estado':'Atendida'});
 const COL_MAT = m => ({'Zonal':m.zonal,'Material':m.mat,'Descripción':m.desc,'UM':m.um,'Nº vales':m.nvales,'Pendiente':m.pend,'Stock zonal':m.stock,'Tránsito':m.tran,'Faltante':m.falt,'% cobertura':m.cob,'Stock alm. S (ref.)':m.stockS});
 function hoja(rows, widths){ const ws = XLSX.utils.json_to_sheet(rows); ws['!cols']=widths.map(w=>({wch:w})); if(rows.length) ws['!autofilter']={ref:ws['!ref']}; return ws; }
 function guardar(wb, nombre){ XLSX.writeFile(wb, nombre + '_' + (D.fecha||'').replace(/-/g,'') + '.xlsx'); }
 function exportVale(vale){
   const v = D.vales.find(x=>x.vale===vale), wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, hoja([COL_VALE(v)], [11,16,14,9,14,9,9,9,9,9,11,16]), 'Vale');
-  XLSX.utils.book_append_sheet(wb, hoja((byVale[vale]||[]).map(COL_DET), [11,9,16,14,5,14,13,38,5,12,12,10,10,9,12,12,9,13]), 'Detalle');
+  if(v) XLSX.utils.book_append_sheet(wb, hoja([COL_VALE(v)], [11,16,14,9,14,9,9,9,9,9,11,16]), 'Vale');
+  if((attVale[vale]||[]).length) XLSX.utils.book_append_sheet(wb, hoja(attVale[vale].map(COL_ATT), [11,9,16,14,5,6,14,13,38,5,12,12,10,10]), 'Atendidas');
+  if((byVale[vale]||[]).length) XLSX.utils.book_append_sheet(wb, hoja((byVale[vale]||[]).map(COL_DET), [11,9,16,14,5,14,13,38,5,12,12,10,10,9,12,12,9,13]), 'Detalle');
   if((ingVale[vale]||[]).length) XLSX.utils.book_append_sheet(wb, hoja(ingVale[vale].map(COL_ING), [11,9,16,14,5,6,14,13,38,5,12,12,10]), 'Ingresos 282-202');
   guardar(wb, 'VR_PEXT_vale_'+vale);
 }
@@ -228,6 +257,7 @@ function exportZonal(){
   XLSX.utils.book_append_sheet(wb, hoja(vs.map(COL_VALE), [11,16,14,9,14,9,9,9,9,9,11,16]), 'Resumen vales');
   XLSX.utils.book_append_sheet(wb, hoja(D.materiales.filter(m=>m.falt>0&&(!st.zonal||m.zonal===st.zonal)).map(COL_MAT), [11,13,38,5,9,11,11,9,10,11,14]), 'Materiales faltantes');
   XLSX.utils.book_append_sheet(wb, hoja(D.lineas.filter(l=>set.has(l.vale)).map(COL_DET), [11,9,16,14,5,14,13,38,5,12,12,10,10,9,12,12,9,13]), 'Detalle vales');
+  XLSX.utils.book_append_sheet(wb, hoja(D.atendidas.filter(l=>!st.zonal||l.zonal===st.zonal).map(COL_ATT), [11,9,16,14,5,6,14,13,38,5,12,12,10,10]), 'Atendidas');
   XLSX.utils.book_append_sheet(wb, hoja(D.ingresos.filter(l=>!st.zonal||l.zonal===st.zonal).map(COL_ING), [11,9,16,14,5,6,14,13,38,5,12,12,10]), 'Ingresos 282-202');
   guardar(wb, 'VR_PEXT_' + (st.zonal||'TODAS'));
 }
